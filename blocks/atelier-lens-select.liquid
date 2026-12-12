@@ -174,18 +174,100 @@
         );
       };
 
+      const isFile = (value) => typeof File !== 'undefined' && value instanceof File;
+
+      // Text line item properties only. A file can't travel in a JSON cart request,
+      // so an uploaded prescription goes in a multipart request instead (see addFrameWithFiles).
       const getPropertiesFromForm = () => {
         const form = getForm();
         if (!form) return {};
         const formData = new FormData(form);
         const properties = {};
         formData.forEach((value, key) => {
-          if (key.startsWith('properties[')) {
+          if (key.startsWith('properties[') && !isFile(value)) {
             const name = key.replace('properties[', '').replace(']', '');
             properties[name] = String(value);
           }
         });
         return properties;
+      };
+
+      const hasSelectedPropertyFile = (form) => {
+        let selected = false;
+        new FormData(form).forEach((value, key) => {
+          if (key.startsWith('properties[') && isFile(value) && value.name !== '') selected = true;
+        });
+        return selected;
+      };
+
+      const getCartAddUrl = () => window.Theme?.routes?.cart_add_url || '/cart/add.js';
+      const getCartChangeUrl = () => `${window.Theme?.routes?.cart_change_url || '/cart/change'}.js`;
+
+      const getCartSectionIds = () => {
+        const sectionIds = [];
+        document.querySelectorAll('cart-items-component').forEach((item) => {
+          if (item instanceof HTMLElement && item.dataset.sectionId) {
+            sectionIds.push(item.dataset.sectionId);
+          }
+        });
+        return sectionIds.join(',');
+      };
+
+      const postCartJson = async (payload) => {
+        const response = await fetch(getCartAddUrl(), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+        const result = await response.json();
+        if (!response.ok || result.status) {
+          throw new Error(result.description || result.message || 'Unable to add bundle to cart.');
+        }
+        return result;
+      };
+
+      // Adds the frame from the real form data, so an uploaded prescription file is kept.
+      const addFrameWithFiles = async (form, frameVariantId, quantity, lensLabel) => {
+        const formData = new FormData();
+        new FormData(form).forEach((value, key) => {
+          if (!key.startsWith('properties[')) return;
+          if (isFile(value) && value.name === '') return;
+          formData.append(key, value);
+        });
+        formData.set('id', String(frameVariantId));
+        formData.set('quantity', String(quantity));
+        formData.set('properties[Lens package]', lensLabel);
+
+        const response = await fetch(getCartAddUrl(), {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          body: formData,
+        });
+        const result = await response.json();
+        if (!response.ok || result.status) {
+          throw new Error(result.description || result.message || 'Unable to add frame to cart.');
+        }
+        return result;
+      };
+
+      // Takes the frame back out if its lens could not be added, so a frame never sits in the cart without its lens.
+      const rollbackFrame = async (frameLine, quantity) => {
+        if (!frameLine?.key) return;
+        try {
+          await fetch(getCartChangeUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              id: frameLine.key,
+              quantity: Math.max(0, Number(frameLine.quantity || 0) - quantity),
+            }),
+          });
+        } catch (error) {
+          console.error('Could not remove the frame after its lens failed to add', error);
+        }
       };
 
       const addBundleToCart = async () => {
@@ -212,33 +294,24 @@
           'Linked frame variant': String(frameVariantId),
         };
 
-        const cartItemsComponents = document.querySelectorAll('cart-items-component');
-        const sectionIds = [];
-        cartItemsComponents.forEach((item) => {
-          if (item instanceof HTMLElement && item.dataset.sectionId) {
-            sectionIds.push(item.dataset.sectionId);
+        const sections = getCartSectionIds();
+        const lensItem = { id: Number(lens.variantId), quantity, properties: lensProperties };
+        let result;
+
+        if (hasSelectedPropertyFile(form)) {
+          // Two requests: the frame as multipart (keeps the file), then the lens as JSON.
+          const frameLine = await addFrameWithFiles(form, frameVariantId, quantity, lens.label);
+          try {
+            result = await postCartJson({ items: [lensItem], sections });
+          } catch (error) {
+            await rollbackFrame(frameLine, quantity);
+            throw error;
           }
-        });
-
-        const payload = {
-          items: [
-            { id: frameVariantId, quantity, properties },
-            { id: Number(lens.variantId), quantity, properties: lensProperties },
-          ],
-          sections: sectionIds.join(','),
-        };
-
-        const response = await fetch((window.Theme?.routes?.cart_add_url) || '/cart/add.js', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-          },
-          body: JSON.stringify(payload),
-        });
-        const result = await response.json();
-        if (!response.ok || result.status) {
-          throw new Error(result.description || result.message || 'Unable to add bundle to cart.');
+        } else {
+          result = await postCartJson({
+            items: [{ id: frameVariantId, quantity, properties }, lensItem],
+            sections,
+          });
         }
 
         const cartResponse = await fetch('/cart.js');
@@ -252,7 +325,8 @@
               data: {
                 source: 'atelier-lens-bundle',
                 productId: form.closest('product-form-component')?.dataset.productId || '',
-                itemCount: quantity * 2,
+                // cart-icon.js treats this as the new cart total for this event source
+                itemCount: Number(cart.item_count || 0),
                 sections: result.sections || {},
               },
             },
