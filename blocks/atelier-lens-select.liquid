@@ -17,6 +17,8 @@
   data-atelier-lens-root
   data-product-form-id="{{ product_form_id }}"
   data-base-price="{{ selected_variant.price | default: 0 }}"
+  data-money-format="{{ shop.money_format | strip_html | escape }}"
+  data-currency="{{ cart.currency.iso_code | escape }}"
   data-lens-rx-method-key="{{ lens_rx_method_key | escape }}"
   data-lens-rx-status-key="{{ lens_rx_status_key | escape }}"
   {{ block.shopify_attributes }}
@@ -48,11 +50,29 @@
           {% assign lens_variant_id = parts[1] | default: '' | strip %}
           {% assign lens_price = parts[2] | default: '0' | strip %}
           {% assign lens_requires_rx = parts[3] | default: 'false' | strip | downcase %}
+          {% comment %}
+            Use the lens variant's real price (in the shopper's currency) when the variant is found
+            in the picked lens products, so the product page shows what the cart will charge.
+            The typed price is only a fallback.
+          {% endcomment %}
+          {% assign lens_price_source = 'list' %}
+          {% if lens_variant_id != blank %}
+            {% assign lens_variant_id_num = lens_variant_id | plus: 0 %}
+            {% for lens_product in bs.lens_products %}
+              {% assign lens_variant = lens_product.variants | where: 'id', lens_variant_id_num | first %}
+              {% if lens_variant %}
+                {% assign lens_price = lens_variant.price %}
+                {% assign lens_price_source = 'variant' %}
+                {% break %}
+              {% endif %}
+            {% endfor %}
+          {% endif %}
           {% if lens_label != blank %}
             <option
               value="{{ lens_label | escape }}"
               data-lens-variant-id="{{ lens_variant_id | escape }}"
               data-lens-price="{{ lens_price | escape }}"
+              data-lens-price-source="{{ lens_price_source }}"
               data-requires-rx="{{ lens_requires_rx | escape }}"
             >
               {{ lens_label | escape }}
@@ -125,12 +145,27 @@
         return form.closest('product-form-component')?.querySelector('[ref="addToCartTextError"]') || null;
       };
 
+      // Format prices the same way as the rest of the theme (the store's money format),
+      // falling back to the browser's currency format until the theme helper has loaded.
+      let themeFormatMoney = null;
       const formatMoney = (cents) => {
-        if (window.Shopify && typeof window.Shopify.formatMoney === 'function') {
-          return window.Shopify.formatMoney(cents);
+        const currency = root.dataset.currency || window.Shopify?.currency?.active || 'USD';
+        if (themeFormatMoney && root.dataset.moneyFormat) {
+          try {
+            return themeFormatMoney(cents || 0, root.dataset.moneyFormat, currency);
+          } catch (error) {
+            // fall through to the browser format
+          }
         }
-        const currency = window.Shopify?.currency?.active || 'USD';
         return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format((cents || 0) / 100);
+      };
+
+      const getQuantity = () => {
+        const form = getForm();
+        let field = form?.elements?.namedItem('quantity');
+        if (field && !(field instanceof HTMLInputElement) && field.length) field = field[0];
+        const quantity = Number(field?.value || 1);
+        return Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
       };
 
       const parseSelectedLens = () => {
@@ -144,10 +179,11 @@
         };
       };
 
+      // Frame and lens rows are per pair; the total covers the chosen quantity, like the cart.
       const updateSummary = (lens) => {
         if (basePriceEl) basePriceEl.textContent = formatMoney(basePriceCents);
         if (addonPriceEl) addonPriceEl.textContent = formatMoney(lens.price);
-        if (totalPriceEl) totalPriceEl.textContent = formatMoney(basePriceCents + lens.price);
+        if (totalPriceEl) totalPriceEl.textContent = formatMoney((basePriceCents + lens.price) * getQuantity());
       };
 
       const clearError = () => {
@@ -276,8 +312,7 @@
         const lens = parseSelectedLens();
         if (!lens.variantId) return false;
 
-        const quantityInput = form.querySelector('input[name="quantity"]');
-        const quantity = Number(quantityInput?.value || 1);
+        const quantity = getQuantity();
         const frameVariantId = Number(form.querySelector('input[name="id"]')?.value || 0);
         if (!frameVariantId) return false;
 
@@ -375,6 +410,24 @@
         },
         true
       );
+
+      import('@theme/money-formatting')
+        .then((module) => {
+          themeFormatMoney = module.formatMoney;
+          updateSummary(parseSelectedLens());
+        })
+        .catch(() => {});
+
+      const onQuantityChange = (event) => {
+        const target = event.target;
+        if (event.type !== 'quantity-selector:update') {
+          if (!(target instanceof HTMLInputElement) || target.name !== 'quantity' || target.form !== getForm()) return;
+        }
+        updateSummary(parseSelectedLens());
+      };
+      document.addEventListener('quantity-selector:update', onQuantityChange);
+      document.addEventListener('change', onQuantityChange);
+      document.addEventListener('input', onQuantityChange);
 
       const section = root.closest('.shopify-section, dialog, product-card');
       section?.addEventListener('variant:update', (event) => {
@@ -503,7 +556,14 @@
       "id": "lens_packages",
       "label": "Lens packages (one per line)",
       "default": "Demo / display lenses||0|false\nSingle vision||0|true\nProgressive||0|true\nBlue-light filter||0|false",
-      "info": "Format: Label|Lens variant ID|Price in cents|Requires Rx (true/false)."
+      "info": "Format: Label|Lens variant ID|Price in cents|Requires Rx (true/false). The price here is only used when the lens variant isn't in the lens products below."
+    },
+    {
+      "type": "product_list",
+      "id": "lens_products",
+      "label": "Lens products",
+      "limit": 5,
+      "info": "Pick the products that hold your lens variants. The product page then shows each lens variant's real price, so it matches the cart."
     },
     {
       "type": "text",
