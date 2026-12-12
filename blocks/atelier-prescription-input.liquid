@@ -95,11 +95,11 @@
             <span class="atelier-prescription-input__eye">{{ eye }}</span>
             <label>
               <span class="visually-hidden">{{ eye }} SPH</span>
-              <input type="text" inputmode="decimal" form="{{ product_form_id }}" name="properties[{{ eye }} SPH]" pattern="^-?\d{0,2}(\.\d{0,2})?$" placeholder="+/-0.00" data-rx-manual-field>
+              <input type="text" inputmode="decimal" form="{{ product_form_id }}" name="properties[{{ eye }} SPH]" pattern="^[+\-]?(\d{1,2}(\.\d{0,2})?|\.\d{1,2})$" placeholder="+/-0.00" data-rx-manual-field>
             </label>
             <label>
               <span class="visually-hidden">{{ eye }} CYL</span>
-              <input type="text" inputmode="decimal" form="{{ product_form_id }}" name="properties[{{ eye }} CYL]" pattern="^-?\d{0,2}(\.\d{0,2})?$" placeholder="+/-0.00" data-rx-manual-field>
+              <input type="text" inputmode="decimal" form="{{ product_form_id }}" name="properties[{{ eye }} CYL]" pattern="^[+\-]?(\d{1,2}(\.\d{0,2})?|\.\d{1,2})$" placeholder="+/-0.00" data-rx-manual-field>
             </label>
             <label>
               <span class="visually-hidden">{{ eye }} AXIS</span>
@@ -171,8 +171,8 @@
         if (fileInput?.files && fileInput.files.length > 0) {
           return { method: 'Uploaded file', status: 'Uploaded' };
         }
-        if (hasManualValues()) return { method: 'Manual entry', status: 'Manual entry' };
         if (sendLaterCheckbox?.checked) return { method: 'Send later', status: 'Send later' };
+        if (hasManualValues()) return { method: 'Manual entry', status: 'Manual entry' };
         return { method: '', status: 'Pending' };
       }
 
@@ -206,6 +206,11 @@
         root.hidden = !rxRequired;
         if (rxContent) rxContent.hidden = !rxRequired;
         if (fieldsWrap) fieldsWrap.hidden = !showManualFields;
+        // Hidden manual fields must not block the add to cart or send stale values.
+        manualFields.forEach((field) => {
+          field.disabled = !showManualFields;
+          if (!showManualFields) field.setCustomValidity('');
+        });
         if (methodInput) methodInput.value = methodAndStatus.method;
         if (statusInput) statusInput.value = methodAndStatus.status;
 
@@ -360,12 +365,18 @@
   }
 
   @media screen and (max-width: 749px) {
+    /* Keep the SPH / CYL / AXIS / ADD labels visible on phones: the eye label
+       takes its own line and the four values sit under their column labels. */
     .atelier-prescription-input__row {
-      grid-template-columns: 32px 1fr 1fr;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
-    .atelier-prescription-input__row--head {
+    .atelier-prescription-input__row--head span:first-child {
       display: none;
+    }
+
+    .atelier-prescription-input__eye {
+      grid-column: 1 / -1;
     }
   }
 {% endstylesheet %}

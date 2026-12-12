@@ -1105,10 +1105,14 @@ body.template-product .button-secondary:hover {
   }
 
   body.template-product .atelier-prescription-input__row {
-    grid-template-columns: 32px 1fr 1fr;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  body.template-product .atelier-prescription-input__row--head {
+  body.template-product .atelier-prescription-input__row--head span:first-child {
     display: none;
+  }
+
+  body.template-product .atelier-prescription-input__eye {
+    grid-column: 1 / -1;
   }
 }
