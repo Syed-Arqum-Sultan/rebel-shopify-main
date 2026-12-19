@@ -259,7 +259,9 @@ export class QuickAddComponent extends Component {
     if (!(event.target instanceof HTMLElement)) return;
     if (event.target.closest('product-card') !== this.closest('product-card')) return;
     const productOptionsCount = this.dataset.productOptionsCount;
-    const quickAddButton = productOptionsCount === '1' ? 'add' : 'choose';
+    // OPTICA: eyewear always goes to the product page for the lens step (snippets/quick-add.liquid).
+    const needsLensStep = this.dataset.opticaLensStep === 'true';
+    const quickAddButton = productOptionsCount === '1' && !needsLensStep ? 'add' : 'choose';
     this.setAttribute('data-quick-add-button', quickAddButton);
   }
 
