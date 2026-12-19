@@ -30,6 +30,8 @@
     data-optica-freeship
     data-threshold="{{ optica_threshold }}"
     data-total="{{ optica_total }}"
+    data-money-format="{{ shop.money_format | strip_html | escape }}"
+    data-currency="{{ cart.currency.iso_code | escape }}"
   >
     <p class="optica-freeship__label" data-optica-freeship-label>
       {%- if optica_met -%}

@@ -190,11 +190,11 @@ Changes detected since the previous reference update commit (`e945ad0`):
 
 ## 9. Phase 1 customer-experience foundation
 
-Shipped on branch `phase-1-cx-foundation` as three independent commits. All new selectors are scoped under `body.atelier-optica`; no Horizon-core JS files were forked.
+First built on branch `phase-1-cx-foundation`. The motion polish and the cart drawer work were brought onto `main` on branch `feat/cart-drawer-lens-bundle`; the predictive search overhaul stayed on `phase-1-cx-foundation` for later. All new selectors are scoped under `body.atelier-optica`.
 
-### Motion tokens (commit 1)
+### Motion tokens
 
-Defined at the top of `assets/atelier-luxury.css` and reused across cart, search, and view transitions:
+Defined at the top of `assets/atelier-luxury.css` and reused across the cart and view transitions:
 
 | Token | Default | Purpose |
 |---|---|---|
@@ -206,18 +206,14 @@ Defined at the top of `assets/atelier-luxury.css` and reused across cart, search
 
 A `prefers-reduced-motion: reduce` block collapses all three durations to `0ms`.
 
-### Cart drawer (commit 2)
+### Cart drawer
 
-- New file: `assets/optica-cart-enhance.js` — module loaded from `snippets/header-actions.liquid` next to `cart-drawer.js`. Listens for the existing `cart:update` event (from `assets/events.js`) and refreshes the free-ship bar without re-render flash; runs a FLIP fly-to-cart animation on `submit` of any `/cart/add` form.
-- `snippets/cart-summary.liquid` injects a free-ship progress bar above `.cart-totals`. Controlled by `settings.optica_free_shipping_threshold` (cents). Shows "Complimentary shipping included" with a line-drawn check when met.
-- `snippets/cart-products.liquid` widens the visible-property filter from the hardcoded `'Lens package'` to any non-`_` property, so Rx status, lens coatings, engraving notes, etc. all surface.
-- `layout/theme.liquid` exposes the new ATC-fly setting via `data-optica-atc-fly` on `<body>`.
-
-### Predictive search (commit 3)
-
-- New file: `assets/optica-search-enhance.js` — module loaded from `snippets/search-modal.liquid`. Binds `cmdK`/`Ctrl+K` to open the existing search dialog (uses Horizon's `showDialog()` API on `<dialog-component id="search-modal">`), maintains `localStorage` key `optica:recent_searches` (cap 6, dedupe, newest first), and implements Left/Right arrow pane navigation when the input is empty.
-- `snippets/search-modal.liquid` adds an `<aside data-optica-search-sidebar>` with Popular links and a Recent searches slot populated by JS.
-- Two-pane CSS grid layout (`.optica-search-panes`) activates ≥900px; modal width widens to `min(78dvw, 980px)`.
+- **Frame + lens as one row.** `snippets/optica-cart-pairs.liquid` pairs each lens add-on line (property `Linked frame variant`) with its frame. Lines added together share `_Bundle id` (set in `blocks/atelier-lens-select.liquid`); older lines fall back to the frame's variant id. `snippets/cart-products.liquid` hides the paired lens row and shows "+ lens, price" under the frame. A lens whose frame has left the cart keeps its own row, so a charged line is never hidden.
+- **Counts.** `snippets/optica-cart-display-count.liquid` gives the count without paired lenses. It is used by `snippets/cart-bubble.liquid` and the hidden `cartItemCount` in `cart-products`. `assets/optica-cart-bundle.js` (`window.opticaCartDisplayCount`) and the lens block count the same way in JavaScript.
+- **Keeping the pair together.** `assets/optica-cart-bundle.js` patches `cart-items-component.updateQuantity`: removing a frame removes its lens, and changing the frame quantity changes the lens quantity, in one `/cart/update.js`.
+- **Line properties.** Only `Lens type` and uploaded files (prescription) show under a line; internal trackers stay hidden.
+- **Free-shipping bar.** `snippets/cart-summary.liquid` draws it above `.cart-totals`; `assets/optica-cart-enhance.js` (loaded from `snippets/header-actions.liquid`) updates it on `cart:update` using the store money format. Controlled by `settings.optica_free_shipping_threshold`, off by default.
+- **Fly-to-cart.** `optica-cart-enhance.js` runs a FLIP animation on `/cart/add` submits, only where Horizon's own Add to cart animation is off. `layout/theme.liquid` exposes the setting as `data-optica-atc-fly` on `<body>`.
 
 ### New theme settings (additive)
 
@@ -225,25 +221,25 @@ Under "OPTICA cart" in `config/settings_schema.json`:
 
 | Setting id | Type | Default | Used by |
 |---|---|---|---|
-| `optica_free_shipping_threshold` | number (cents) | `10000` ($100) | Free-ship bar — set to `0` to disable |
-| `optica_atc_fly_animation` | checkbox | `true` | Fly-to-cart animation |
+| `optica_free_shipping_threshold` | number (smallest currency unit) | `0` (off) | Free-ship bar. Match your real free shipping rate. |
+| `optica_atc_fly_animation` | checkbox | `true` | Fly-to-cart animation, when Horizon's own is off |
 
 ### New body-scoped class families
 
 | Prefix | Where |
 |---|---|
 | `.optica-freeship*` | `snippets/cart-summary.liquid` + CSS in `assets/atelier-luxury.css` |
-| `.optica-line-item-props` | `snippets/cart-products.liquid` |
+| `.optica-line-item-props`, `.optica-cart-addon*` | `snippets/cart-products.liquid` |
 | `.optica-cart-icon--pulse` | injected by `optica-cart-enhance.js` |
 | `.optica-atc-fly-clone` | injected by `optica-cart-enhance.js` |
-| `.optica-search-modal`, `.optica-search-panes*`, `.optica-search-sidebar*` | `snippets/search-modal.liquid` + CSS |
 
 ### Horizon-core edits
 
-None required. The original plan reserved hooks in `sections/header.liquid` and `assets/cart-drawer.js`; both were avoided because Horizon already dispatches `cart:update` via `assets/events.js` and the search modal already exposes the `showDialog()` method and a `#cmdk-input` id. Future Horizon upstream merges therefore remain clean.
+One small one: `assets/component-cart-items.js` finds a cart row by its `data-line` (`getRowForLine`) instead of by position, because hidden lens rows mean position no longer equals the cart line number.
 
 ### Deferred (not in this phase)
 
+- Predictive search overhaul (two-pane results, Ctrl+K, recent searches): still on `phase-1-cx-foundation`.
 - Lens-type / Rx-ready badge on predictive-search product cards (requires a merchant tag convention; revisit when collection schema is finalized).
 - Mega-menu, sticky mini-PDP header, virtual try-on, Rx OCR — see broader roadmap.
 

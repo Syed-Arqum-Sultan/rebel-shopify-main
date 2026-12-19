@@ -1,0 +1,55 @@
+{%- doc -%}
+  OPTICA: pairs each lens add-on line with its frame line.
+
+  A lens add-on is a cart line with a "Linked frame variant" property (see
+  blocks/atelier-lens-select.liquid). Lines added together carry the same
+  "_Bundle id", so the same frame bought twice with two lenses still pairs
+  correctly. Lines from before "_Bundle id" existed fall back to matching the
+  frame's variant id. Each add-on pairs with one frame at most.
+
+  Outputs a string like "|frameKey>lensKey|frameKey>lensKey|", or "|" when
+  nothing is paired. Capture it:
+
+  @example
+  {% capture optica_pairs %}{% render 'optica-cart-pairs' %}{% endcapture %}
+{%- enddoc -%}
+{%- liquid
+  assign optica_pairs = '|'
+  for frame in cart.items
+    assign frame_linked = frame.properties['Linked frame variant'] | append: '' | strip
+    if frame_linked != ''
+      continue
+    endif
+
+    assign frame_bundle = frame.properties['_Bundle id'] | append: '' | strip
+    assign frame_variant = frame.variant_id | append: ''
+
+    for addon in cart.items
+      assign addon_linked = addon.properties['Linked frame variant'] | append: '' | strip
+      if addon_linked == ''
+        continue
+      endif
+
+      assign addon_claim = '>' | append: addon.key | append: '|'
+      if optica_pairs contains addon_claim
+        continue
+      endif
+
+      assign addon_bundle = addon.properties['_Bundle id'] | append: '' | strip
+      assign is_match = false
+      if frame_bundle != ''
+        if addon_bundle == frame_bundle
+          assign is_match = true
+        endif
+      elsif addon_bundle == '' and addon_linked == frame_variant
+        assign is_match = true
+      endif
+
+      if is_match
+        assign optica_pairs = optica_pairs | append: frame.key | append: addon_claim
+        break
+      endif
+    endfor
+  endfor
+  echo optica_pairs
+-%}

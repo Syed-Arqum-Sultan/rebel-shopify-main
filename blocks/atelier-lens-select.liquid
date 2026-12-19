@@ -266,7 +266,7 @@
       };
 
       // Adds the frame from the real form data, so an uploaded prescription file is kept.
-      const addFrameWithFiles = async (form, frameVariantId, quantity, lensLabel) => {
+      const addFrameWithFiles = async (form, frameVariantId, quantity, lensLabel, bundleId) => {
         const formData = new FormData();
         new FormData(form).forEach((value, key) => {
           if (!key.startsWith('properties[')) return;
@@ -276,6 +276,7 @@
         formData.set('id', String(frameVariantId));
         formData.set('quantity', String(quantity));
         formData.set('properties[Lens package]', lensLabel);
+        formData.set('properties[_Bundle id]', bundleId);
 
         const response = await fetch(getCartAddUrl(), {
           method: 'POST',
@@ -306,6 +307,33 @@
         }
       };
 
+      // Same rules as snippets/optica-cart-pairs.liquid and assets/optica-cart-bundle.js.
+      const getDisplayCount = (cart) => {
+        if (typeof window.opticaCartDisplayCount === 'function') return window.opticaCartDisplayCount(cart);
+        const items = cart.items || [];
+        const prop = (item, name) => String(item.properties?.[name] ?? '').trim();
+        const claimed = new Set();
+        for (const frame of items) {
+          if (prop(frame, 'Linked frame variant')) continue;
+          const frameBundle = prop(frame, '_Bundle id');
+          for (const addon of items) {
+            const linked = prop(addon, 'Linked frame variant');
+            if (!linked || claimed.has(addon.key)) continue;
+            const addonBundle = prop(addon, '_Bundle id');
+            const match = frameBundle
+              ? addonBundle === frameBundle
+              : !addonBundle && linked === String(frame.variant_id);
+            if (match) {
+              claimed.add(addon.key);
+              break;
+            }
+          }
+        }
+        let count = Number(cart.item_count || 0);
+        for (const item of items) if (claimed.has(item.key)) count -= Number(item.quantity || 0);
+        return Math.max(0, count);
+      };
+
       const addBundleToCart = async () => {
         const form = getForm();
         if (!form) throw new Error('Product form not ready. Please try again.');
@@ -321,9 +349,14 @@
         const prescriptionMethod = properties[methodKey] || '';
 
         properties['Lens package'] = lens.label;
+        // Ties this frame and lens together in the cart (snippets/optica-cart-pairs.liquid),
+        // even when the same frame is bought twice with different lenses.
+        const bundleId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+        properties['_Bundle id'] = bundleId;
 
         const lensProperties = {
           'Lens package': lens.label,
+          '_Bundle id': bundleId,
           [methodKey]: prescriptionMethod || 'Pending',
           [statusKey]: properties[statusKey] || 'Pending',
           'Linked frame variant': String(frameVariantId),
@@ -335,7 +368,7 @@
 
         if (hasSelectedPropertyFile(form)) {
           // Two requests: the frame as multipart (keeps the file), then the lens as JSON.
-          const frameLine = await addFrameWithFiles(form, frameVariantId, quantity, lens.label);
+          const frameLine = await addFrameWithFiles(form, frameVariantId, quantity, lens.label, bundleId);
           try {
             result = await postCartJson({ items: [lensItem], sections });
           } catch (error) {
@@ -360,8 +393,9 @@
               data: {
                 source: 'atelier-lens-bundle',
                 productId: form.closest('product-form-component')?.dataset.productId || '',
-                // cart-icon.js treats this as the new cart total for this event source
-                itemCount: Number(cart.item_count || 0),
+                // cart-icon.js treats this as the new cart total for this event source.
+                // A lens shown under its frame is not counted, same as snippets/cart-bubble.liquid.
+                itemCount: getDisplayCount(cart),
                 sections: result.sections || {},
               },
             },

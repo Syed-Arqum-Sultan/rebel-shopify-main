@@ -15,6 +15,9 @@
   assign block_settings = block_settings | default: blank
 %}
 
+{%- capture optica_pairs -%}{%- render 'optica-cart-pairs' -%}{%- endcapture -%}
+{%- capture optica_display_count -%}{%- render 'optica-cart-display-count', pairs: optica_pairs -%}{%- endcapture -%}
+
 <script
   src="{{ 'component-cart-items.js' | asset_url }}"
   type="module"
@@ -63,7 +66,7 @@
       ref="cartItemCount"
       aria-hidden="true"
     >
-      {{- cart.item_count -}}
+      {{- optica_display_count | strip -}}
     </span>
     <form
       action="{{ routes.cart_url }}"
@@ -133,42 +136,32 @@
               clean, we hide the add-on row and surface its price + label as a
               sub-line on its paired frame row. Cart totals are unaffected.
 
-              An item is a lens add-on when it has a non-blank "Linked frame
-              variant" property pointing at another item's variant_id.
+              Pairing comes from snippets/optica-cart-pairs.liquid. A lens whose
+              frame is no longer in the cart keeps its own row, so a charged
+              line is never hidden.
             {%- endcomment -%}
             {% for item in cart.items %}
               {%- liquid
+                assign optica_claim = '>' | append: item.key | append: '|'
                 assign optica_is_lens_addon = false
-                assign optica_self_linked = ''
-                for p in item.properties
-                  if p.first == 'Linked frame variant' and p.last != blank
-                    assign optica_self_linked = p.last | strip
-                    assign optica_is_lens_addon = true
-                  endif
-                endfor
+                if optica_pairs contains optica_claim
+                  assign optica_is_lens_addon = true
+                endif
 
                 assign optica_paired_addon = null
                 assign optica_lens_label = ''
-                assign optica_frame_variant_str = item.variant_id | append: ''
-                unless optica_is_lens_addon
+                assign optica_frame_marker = '|' | append: item.key | append: '>'
+                if optica_pairs contains optica_frame_marker
+                  assign optica_addon_key = optica_pairs | split: optica_frame_marker | last | split: '|' | first
                   for ci in cart.items
-                    assign ci_linked = ''
-                    assign ci_lens_pkg = ''
-                    for p in ci.properties
-                      if p.first == 'Linked frame variant' and p.last != blank
-                        assign ci_linked = p.last | strip
-                      endif
-                      if p.first == 'Lens package'
-                        assign ci_lens_pkg = p.last
-                      endif
-                    endfor
-                    if ci_linked != '' and ci_linked == optica_frame_variant_str
+                    if ci.key == optica_addon_key
                       assign optica_paired_addon = ci
-                      assign optica_lens_label = ci.product.title | default: ci_lens_pkg
+                      assign optica_lens_pkg = ci.properties['Lens package'] | append: ''
+                      assign optica_lens_label = ci.product.title | default: optica_lens_pkg
                       break
                     endif
                   endfor
-                endunless
+                endif
               -%}
               {%- if optica_is_lens_addon -%}
                 {%- continue -%}
@@ -179,10 +172,11 @@
                 ref="cartItemRows[]"
                 data-parent-key="{{ item.parent_relationship.parent.key }}"
                 data-key="{{ item.key }}"
+                data-line="{{ item.index | plus: 1 }}"
                 data-variant-id="{{ item.variant_id }}"
-                {%- if optica_paired_addon -%}
+                {% if optica_paired_addon %}
                   data-optica-paired-addon-key="{{ optica_paired_addon.key }}"
-                {%- endif -%}
+                {% endif %}
               >
                 <td
                   class="cart-items__media"
@@ -273,10 +267,11 @@
 
                       {%- liquid
                         # OPTICA: only customer-meaningful properties surface in
-                        # the drawer. Internal trackers (Linked frame variant,
-                        # Lens add-on variant id, Lens add-on price), file objects,
-                        # and underscore-prefixed keys are hidden via this allowlist.
-                        assign optica_allowed_props = 'Lens type'
+                        # the drawer: the lens type and any uploaded file (such as
+                        # a prescription). Internal trackers (Linked frame variant,
+                        # Lens add-on variant id, Lens add-on price) and
+                        # underscore-prefixed keys stay hidden.
+                        assign optica_allowed_props = 'Lens type' | split: ','
                         assign has_visible_properties = false
                         for property in item.properties
                           if property.last == blank
@@ -286,7 +281,7 @@
                           if property_first_char == '_'
                             continue
                           endif
-                          if optica_allowed_props contains property.first
+                          if optica_allowed_props contains property.first or property.last contains '/uploads/'
                             assign has_visible_properties = true
                             break
                           endif
@@ -298,7 +293,7 @@
                             {%- if property.last == blank -%}{%- continue -%}{%- endif -%}
                             {%- assign property_first_char = property.first | slice: 0 -%}
                             {%- if property_first_char == '_' -%}{%- continue -%}{%- endif -%}
-                            {%- unless optica_allowed_props contains property.first -%}{%- continue -%}{%- endunless -%}
+                            {%- unless optica_allowed_props contains property.first or property.last contains '/uploads/' -%}{%- continue -%}{%- endunless -%}
                             <div class="cart-items__property">
                               <dt>{{ property.first }}:</dt>
                               <dd>

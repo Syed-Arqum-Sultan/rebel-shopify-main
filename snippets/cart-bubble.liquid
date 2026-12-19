@@ -7,19 +7,12 @@
 {%- enddoc -%}
 
 {%- liquid
-  # OPTICA: lens add-ons are paired second line items; exclude them so the
-  # bubble reflects the number of products the customer perceives.
-  assign optica_display_count = cart.item_count
-  for optica_item in cart.items
-    for optica_prop in optica_item.properties
-      if optica_prop.first == 'Linked frame variant' and optica_prop.last != blank
-        assign optica_display_count = optica_display_count | minus: optica_item.quantity
-      endif
-    endfor
-  endfor
-  if optica_display_count < 0
-    assign optica_display_count = 0
-  endif
+  # OPTICA: a lens shown under its frame is not counted on its own, so the
+  # bubble matches the rows in the cart drawer.
+  capture optica_display_count
+    render 'optica-cart-display-count'
+  endcapture
+  assign optica_display_count = optica_display_count | strip | plus: 0
 -%}
 <div
   ref="cartBubble"

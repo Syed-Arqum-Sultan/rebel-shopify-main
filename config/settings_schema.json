@@ -2313,21 +2313,21 @@
     "settings": [
       {
         "type": "paragraph",
-        "content": "Customer-experience polish for the cart drawer. Free-shipping bar threshold is in your shop's currency, in cents (e.g. 10000 = $100)."
+        "content": "Customer-experience polish for the cart drawer. The free-shipping bar only shows a message: set the same amount as your free shipping rate in Settings > Shipping and delivery. Enter it in your store currency's smallest unit (cents or paisa), so 500000 is 5,000.00."
       },
       {
         "type": "number",
         "id": "optica_free_shipping_threshold",
-        "label": "Free shipping threshold (cents)",
-        "default": 10000,
-        "info": "Set to 0 to hide the progress bar."
+        "label": "Free shipping threshold (smallest currency unit)",
+        "default": 0,
+        "info": "0 hides the progress bar. It is off until you set an amount."
       },
       {
         "type": "checkbox",
         "id": "optica_atc_fly_animation",
         "label": "Fly-to-cart animation on add to cart",
         "default": true,
-        "info": "Animates the product image toward the cart icon when an item is added."
+        "info": "Animates the product image toward the cart icon when an item is added. Only runs where Horizon's own Add to cart animation (Theme settings > Animations) is off, so the image never flies twice."
       }
     ]
   }

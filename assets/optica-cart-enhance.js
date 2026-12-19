@@ -8,6 +8,8 @@
  * Listens to the existing Horizon `cart:update` event (see `assets/events.js`).
  */
 
+import { formatMoney as themeFormatMoney } from '@theme/money-formatting';
+
 const SELECTORS = {
   freeship: '[data-optica-freeship]',
   freeshipFill: '[data-optica-freeship-fill]',
@@ -24,20 +26,27 @@ const reduceMotion =
 
 /* ---------- Free-shipping progress bar ---------- */
 
-function formatMoney(cents) {
-  // Use Shopify's money format when available, otherwise fall back to a plain
-  // localized number. This avoids a network roundtrip for every keystroke.
+/**
+ * Formats like the Liquid side (`money_without_trailing_zeros`): the store's own
+ * money format, with ".00" dropped.
+ */
+function formatMoney(cents, bar) {
+  const format = bar.dataset.moneyFormat;
+  const currency = bar.dataset.currency || window.Shopify?.currency?.active || 'USD';
   try {
-    const locale = document.documentElement.lang || 'en';
-    const currency = window.Shopify?.currency?.active || 'USD';
-    return new Intl.NumberFormat(locale, {
+    if (format) return themeFormatMoney(cents, format, currency).replace(/[.,]00(?=\D*$)/, '');
+  } catch (_) {
+    // fall through
+  }
+  try {
+    return new Intl.NumberFormat(document.documentElement.lang || 'en', {
       style: 'currency',
       currency,
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     }).format(cents / 100);
   } catch (_) {
-    return `$${(cents / 100).toFixed(2)}`;
+    return (cents / 100).toFixed(2);
   }
 }
 
@@ -69,7 +78,8 @@ function updateFreeShipBars(totalCents) {
         '</svg></span> Complimentary shipping included';
     } else {
       label.innerHTML = `Add <strong data-optica-freeship-remaining>${formatMoney(
-        remaining
+        remaining,
+        bar
       )}</strong> to unlock complimentary shipping`;
     }
   });
@@ -101,6 +111,16 @@ const FLY_ENABLED = (() => {
   if (flag === 'false') return false;
   return !reduceMotion;
 })();
+
+/**
+ * Horizon has its own fly-to-cart (Theme settings > Animations > Add to cart),
+ * started from the add-to-cart button. Skip ours for that form so the image
+ * doesn't fly twice.
+ */
+function horizonAnimates(form) {
+  const scope = form.closest('product-form-component') || form;
+  return Boolean(scope.querySelector('[data-add-to-cart-animation="true"]'));
+}
 
 function getFirstVisibleProductImage(form) {
   // Try to find the product's main image associated with this form's section.
@@ -173,6 +193,8 @@ if (FLY_ENABLED) {
       if (!(form instanceof HTMLFormElement)) return;
       if (form.getAttribute('action') !== '/cart/add' && !form.matches('form[action*="/cart/add"]'))
         return;
+
+      if (horizonAnimates(form)) return;
 
       const target =
         document.querySelector(SELECTORS.cartDrawerTrigger) ||
