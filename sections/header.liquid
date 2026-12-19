@@ -322,10 +322,11 @@
   <div
     class="header__underlay header__underlay-open"
   ></div>
-  {%- comment -%} Homepage visible H1 lives in OPTICA split hero. {%- endcomment -%}
-  {%- if request.page_type != 'index' -%}
-    <h1 class="visually-hidden">{{ shop.name }}</h1>
-  {%- endif -%}
+  {%- comment -%}
+    OPTICA: no hidden shop-name H1 here. The homepage H1 lives in the OPTICA
+    split hero, and product, collection and other pages have their own H1, so
+    a second one here gave those pages two H1s.
+  {%- endcomment -%}
   {% for row in rows %}
     {% liquid
       assign scheme = 'color_scheme_' | append: row
