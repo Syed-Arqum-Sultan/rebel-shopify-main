@@ -180,7 +180,6 @@ body.atelier-optica .predictive-search-results__card .product-card {
     border-color 0.35s ease,
     box-shadow 0.35s ease,
     transform 0.35s ease;
-  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -299,9 +298,11 @@ body.atelier-optica .product-card .cs-brand {
 body.atelier-optica .product-card .quick-add__button {
   border-radius: 0;
   border: 1px solid var(--color-primary);
-  background: color-mix(in srgb, var(--color-background) 82%, transparent);
+  /* Near-solid background instead of a backdrop blur: the blur was redrawn
+     for every visible card on each scroll frame (Add buttons show on all
+     cards on phones). */
+  background: color-mix(in srgb, var(--color-background) 92%, transparent);
   color: var(--color-primary);
-  backdrop-filter: blur(14px) saturate(160%);
   scale: 1;
 }
 

@@ -252,11 +252,6 @@
 
 {% if template == 'product' or template.name == 'product' or request.page_type == 'product' %}
   <script
-    src="{{ 'fly-to-cart.js' | asset_url }}"
-    type="module"
-    fetchpriority="low"
-  ></script>
-  <script
     src="{{ 'sticky-add-to-cart.js' | asset_url }}"
     type="module"
     fetchpriority="low"
@@ -296,3 +291,44 @@
     },
   };
 </script>
+
+{%- comment -%}
+  OPTICA: fetch the next page in the background when a shopper hovers or starts
+  to tap a link (Speculation Rules, Chrome and Edge; other browsers ignore it),
+  so product and collection pages open almost at once. Prefetch only downloads
+  the HTML: no scripts run and nothing is added to the cart. Cart, checkout,
+  account and app pages are left out.
+{%- endcomment -%}
+{%- unless request.design_mode -%}
+  <script type="speculationrules">
+    {
+      "prefetch": [
+        {
+          "where": {
+            "and": [
+              { "href_matches": "/*" },
+              {
+                "not": {
+                  "href_matches": [
+                    "/cart*",
+                    "/*/cart*",
+                    "/checkout*",
+                    "/*/checkout*",
+                    "/checkouts/*",
+                    "/account*",
+                    "/*/account*",
+                    "/apps/*",
+                    "/*/apps/*",
+                    "/services/*"
+                  ]
+                }
+              },
+              { "not": { "selector_matches": "[rel~=nofollow], [data-no-prefetch], [download]" } }
+            ]
+          },
+          "eagerness": "moderate"
+        }
+      ]
+    }
+  </script>
+{%- endunless -%}

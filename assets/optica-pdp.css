@@ -1008,7 +1008,8 @@ body.template-product .sticky-add-to-cart__bar {
 body.template-product .sticky-add-to-cart__bar::before {
   background: var(--optica-bg-alt);
   border-radius: 0;
-  backdrop-filter: blur(20px) saturate(180%);
+  /* Opaque background, so a backdrop blur here only cost repaints while scrolling. */
+  backdrop-filter: none;
 }
 
 body.template-product .sticky-add-to-cart__title {
