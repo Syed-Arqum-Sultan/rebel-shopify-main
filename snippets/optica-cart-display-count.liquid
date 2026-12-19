@@ -1,0 +1,31 @@
+{%- doc -%}
+  OPTICA: the cart count a shopper expects. A lens add-on that is shown under
+  its frame (see snippets/optica-cart-pairs.liquid) is not counted on its own.
+  A lens whose frame has left the cart is still counted, because it shows as
+  its own row. assets/optica-cart-bundle.js and
+  blocks/atelier-lens-select.liquid count the same way in JavaScript.
+
+  @param {string} [pairs] - Output of optica-cart-pairs, if already captured
+
+  @example
+  {% capture count %}{% render 'optica-cart-display-count' %}{% endcapture %}
+{%- enddoc -%}
+{%- liquid
+  if pairs == blank
+    capture pairs
+      render 'optica-cart-pairs'
+    endcapture
+  endif
+
+  assign display_count = cart.item_count
+  for item in cart.items
+    assign claim = '>' | append: item.key | append: '|'
+    if pairs contains claim
+      assign display_count = display_count | minus: item.quantity
+    endif
+  endfor
+  if display_count < 0
+    assign display_count = 0
+  endif
+  echo display_count
+-%}

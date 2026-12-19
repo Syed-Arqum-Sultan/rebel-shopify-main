@@ -4,14 +4,19 @@
   Renders the cart products list or empty cart state.
 
   @param {boolean} [force_empty] - Force render empty cart state
+  @param {object} [block_settings] - Settings from the cart-products block
+  @param {string} [block_attributes] - block.shopify_attributes from the cart-products block
 
   @example
   {% render 'cart-products', force_empty: true %}
 {% enddoc %}
 
 {% liquid
-  assign block_settings = block.settings
+  assign block_settings = block_settings | default: blank
 %}
+
+{%- capture optica_pairs -%}{%- render 'optica-cart-pairs' -%}{%- endcapture -%}
+{%- capture optica_display_count -%}{%- render 'optica-cart-display-count', pairs: optica_pairs -%}{%- endcapture -%}
 
 <script
   src="{{ 'component-cart-items.js' | asset_url }}"
@@ -28,9 +33,13 @@
   type="module"
   fetchpriority="low"
 ></script>
+<script
+  src="{{ 'optica-cart-bundle.js' | asset_url }}"
+  defer
+></script>
 
 <div
-  {{ block.shopify_attributes }}
+  {{ block_attributes }}
   class="cart-items__wrapper"
   {% if settings.product_title_case == 'uppercase' %}
     style="--product-title-case: uppercase;"
@@ -57,7 +66,7 @@
       ref="cartItemCount"
       aria-hidden="true"
     >
-      {{- cart.item_count -}}
+      {{- optica_display_count | strip -}}
     </span>
     <form
       action="{{ routes.cart_url }}"
@@ -121,13 +130,53 @@
           </thead>
 
           <tbody role="rowgroup">
+            {%- comment -%}
+              OPTICA: Lens add-ons are added to the cart as a paired second line
+              item (see blocks/atelier-lens-select.liquid). To keep the drawer
+              clean, we hide the add-on row and surface its price + label as a
+              sub-line on its paired frame row. Cart totals are unaffected.
+
+              Pairing comes from snippets/optica-cart-pairs.liquid. A lens whose
+              frame is no longer in the cart keeps its own row, so a charged
+              line is never hidden.
+            {%- endcomment -%}
             {% for item in cart.items %}
+              {%- liquid
+                assign optica_claim = '>' | append: item.key | append: '|'
+                assign optica_is_lens_addon = false
+                if optica_pairs contains optica_claim
+                  assign optica_is_lens_addon = true
+                endif
+
+                assign optica_paired_addon = null
+                assign optica_lens_label = ''
+                assign optica_frame_marker = '|' | append: item.key | append: '>'
+                if optica_pairs contains optica_frame_marker
+                  assign optica_addon_key = optica_pairs | split: optica_frame_marker | last | split: '|' | first
+                  for ci in cart.items
+                    if ci.key == optica_addon_key
+                      assign optica_paired_addon = ci
+                      assign optica_lens_pkg = ci.properties['Lens package'] | append: ''
+                      assign optica_lens_label = ci.product.title | default: optica_lens_pkg
+                      break
+                    endif
+                  endfor
+                endif
+              -%}
+              {%- if optica_is_lens_addon -%}
+                {%- continue -%}
+              {%- endif -%}
               <tr
                 role="row"
                 class="cart-items__table-row{% if item.parent_relationship.parent != null %} cart-items__nested-line{% endif %}{% unless item.unit_price_measurement %} cart-items__table-row--full-width-variants{% endunless %}"
                 ref="cartItemRows[]"
                 data-parent-key="{{ item.parent_relationship.parent.key }}"
                 data-key="{{ item.key }}"
+                data-line="{{ item.index | plus: 1 }}"
+                data-variant-id="{{ item.variant_id }}"
+                {% if optica_paired_addon %}
+                  data-optica-paired-addon-key="{{ optica_paired_addon.key }}"
+                {% endif %}
               >
                 <td
                   class="cart-items__media"
@@ -217,33 +266,58 @@
                       {%- endif -%}
 
                       {%- liquid
+                        # OPTICA: only customer-meaningful properties surface in
+                        # the drawer: the lens type and any uploaded file (such as
+                        # a prescription). Internal trackers (Linked frame variant,
+                        # Lens add-on variant id, Lens add-on price) and
+                        # underscore-prefixed keys stay hidden.
+                        assign optica_allowed_props = 'Lens type' | split: ','
                         assign has_visible_properties = false
                         for property in item.properties
+                          if property.last == blank
+                            continue
+                          endif
                           assign property_first_char = property.first | slice: 0
-                          if property.last != blank and property_first_char != '_' and property.first == 'Lens package'
+                          if property_first_char == '_'
+                            continue
+                          endif
+                          if optica_allowed_props contains property.first or property.last contains '/uploads/'
                             assign has_visible_properties = true
                             break
                           endif
                         endfor
                       -%}
                       {%- if has_visible_properties -%}
-                        <dl class="cart-items__properties">
+                        <dl class="cart-items__properties optica-line-item-props">
                           {%- for property in item.properties -%}
+                            {%- if property.last == blank -%}{%- continue -%}{%- endif -%}
                             {%- assign property_first_char = property.first | slice: 0 -%}
-                            {%- if property.last != blank and property_first_char != '_' and property.first == 'Lens package' -%}
-                              <div class="cart-items__property">
-                                <dt>{{ property.first }}:</dt>
-                                <dd>
-                                  {%- if property.last contains '/uploads/' -%}
-                                    <a href="{{ property.last }}">{{ property.last | split: '/' | last }}</a>
-                                  {%- else -%}
-                                    {{ property.last }}
-                                  {%- endif -%}
-                                </dd>
-                              </div>
-                            {%- endif -%}
+                            {%- if property_first_char == '_' -%}{%- continue -%}{%- endif -%}
+                            {%- unless optica_allowed_props contains property.first or property.last contains '/uploads/' -%}{%- continue -%}{%- endunless -%}
+                            <div class="cart-items__property">
+                              <dt>{{ property.first }}:</dt>
+                              <dd>
+                                {%- if property.last contains '/uploads/' -%}
+                                  <a href="{{ property.last }}">{{ property.last | split: '/' | last }}</a>
+                                {%- else -%}
+                                  {{ property.last }}
+                                {%- endif -%}
+                              </dd>
+                            </div>
                           {%- endfor -%}
                         </dl>
+                      {%- endif -%}
+
+                      {%- if optica_paired_addon -%}
+                        <div class="optica-cart-addon">
+                          <span class="optica-cart-addon__plus" aria-hidden="true">+</span>
+                          <span class="optica-cart-addon__label">
+                            {{- optica_lens_label -}}
+                          </span>
+                          <span class="optica-cart-addon__price">
+                            {{- optica_paired_addon.final_line_price | money -}}
+                          </span>
+                        </div>
                       {%- endif -%}
 
                       {%- if item.selling_plan_allocation -%}

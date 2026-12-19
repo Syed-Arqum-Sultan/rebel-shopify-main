@@ -6,10 +6,18 @@
   count will be displayed as "99+".
 {%- enddoc -%}
 
+{%- liquid
+  # OPTICA: a lens shown under its frame is not counted on its own, so the
+  # bubble matches the rows in the cart drawer.
+  capture optica_display_count
+    render 'optica-cart-display-count'
+  endcapture
+  assign optica_display_count = optica_display_count | strip | plus: 0
+-%}
 <div
   ref="cartBubble"
-  class="cart-bubble{% if cart == empty %} visually-hidden{% endif %}"
-  {% assign item_count = cart.item_count %}
+  class="cart-bubble{% if cart == empty or optica_display_count == 0 %} visually-hidden{% endif %}"
+  {% assign item_count = optica_display_count %}
   {% if item_count <= 99 %}
     data-maintain-ratio
   {% endif %}
@@ -25,16 +33,16 @@
   >
     <span class="visually-hidden">
       {{- 'accessibility.cart_count' | t -}}
-      : {{ cart.item_count }}
+      : {{ optica_display_count }}
     </span>
     <span
-      class="cart-bubble__text-count{% if cart == empty %} hidden{% endif %}"
+      class="cart-bubble__text-count{% if cart == empty or optica_display_count == 0 %} hidden{% endif %}"
       ref="cartBubbleCount"
       aria-hidden="true"
       data-testid="cart-bubble"
     >
-      {%- if limit == blank or cart.item_count < limit %}
-        {{- cart.item_count -}}
+      {%- if limit == blank or optica_display_count < limit %}
+        {{- optica_display_count -}}
       {%- endif -%}
     </span>
   </span>

@@ -68,12 +68,25 @@ class CartItemsComponent extends Component {
       quantity,
       action: 'change',
     });
-    const lineItemRow = this.refs.cartItemRows[line - 1];
+    const lineItemRow = this.getRowForLine(line);
 
     if (!lineItemRow) return;
 
     const textComponent = /** @type {TextComponent | undefined} */ (lineItemRow.querySelector('text-component'));
     textComponent?.shimmer();
+  }
+
+  /**
+   * Finds the row for a cart line. OPTICA hides lens add-on lines under their
+   * frame (snippets/cart-products.liquid), so row positions no longer match
+   * cart line numbers; rows carry data-line for this lookup.
+   * @param {number} line - The cart line number, starting at 1.
+   * @returns {HTMLTableRowElement | undefined}
+   */
+  getRowForLine(line) {
+    const rows = this.refs.cartItemRows ?? [];
+    if (!rows.some((row) => row.dataset.line)) return rows[line - 1];
+    return rows.find((row) => row.dataset.line === String(line));
   }
 
   /**
@@ -87,7 +100,7 @@ class CartItemsComponent extends Component {
       action: 'clear',
     });
 
-    const cartItemRowToRemove = this.refs.cartItemRows[line - 1];
+    const cartItemRowToRemove = this.getRowForLine(line);
 
     if (!cartItemRowToRemove) return;
 
@@ -219,7 +232,7 @@ class CartItemsComponent extends Component {
    * @param {string} parsedResponseText.errors - The errors.
    */
   #handleCartError = (line, parsedResponseText) => {
-    const quantitySelector = this.refs.quantitySelectors[line - 1];
+    const quantitySelector = this.getRowForLine(line)?.querySelector('[ref="quantitySelectors[]"]');
     const quantityInput = quantitySelector?.querySelector('input');
 
     if (!quantityInput) throw new Error('Quantity input not found');
