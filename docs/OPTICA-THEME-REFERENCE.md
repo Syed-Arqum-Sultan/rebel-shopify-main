@@ -190,7 +190,7 @@ Changes detected since the previous reference update commit (`e945ad0`):
 
 ## 9. Phase 1 customer-experience foundation
 
-First built on branch `phase-1-cx-foundation`. The motion polish and the cart drawer work were brought onto `main` on branch `feat/cart-drawer-lens-bundle`; the predictive search overhaul stayed on `phase-1-cx-foundation` for later. All new selectors are scoped under `body.atelier-optica`.
+First built on branch `phase-1-cx-foundation`. The motion polish and the cart drawer work were brought onto `main` on branch `feat/cart-drawer-lens-bundle`, and the predictive search overhaul on branch `feat/search-overhaul`. All new selectors are scoped under `body.atelier-optica`.
 
 ### Motion tokens
 
@@ -215,6 +215,14 @@ A `prefers-reduced-motion: reduce` block collapses all three durations to `0ms`.
 - **Free-shipping bar.** `snippets/cart-summary.liquid` draws it above `.cart-totals`; `assets/optica-cart-enhance.js` (loaded from `snippets/header-actions.liquid`) updates it on `cart:update` using the store money format. Controlled by `settings.optica_free_shipping_threshold`, off by default.
 - **Fly-to-cart.** `optica-cart-enhance.js` runs a FLIP animation on `/cart/add` submits, only where Horizon's own Add to cart animation is off. `layout/theme.liquid` exposes the setting as `data-optica-atc-fly` on `<body>`.
 
+### Predictive search
+
+- **Two panes.** At 900px and wider, `snippets/search-modal.liquid` shows results on the left and a sidebar (`<aside data-optica-search-sidebar>`) on the right with Recent searches, Popular searches and a keyboard hint. Below 900px the sidebar sits under the results and hides once a search returns products. The modal widens to `min(78dvw, 980px)`. The "View all results" bar stays in the results column.
+- **Shortcut.** Horizon's `assets/predictive-search.js` already toggles the modal on Cmd+K (Mac). `assets/optica-search-enhance.js` (module, loaded from `search-modal.liquid`) adds Ctrl+K for Windows and Linux only, so the two never both fire. It leaves other text fields alone. The hint reads ⌘ or Ctrl to match the device, and is hidden on touch screens.
+- **Recent searches.** Kept in `localStorage` key `optica:recent_searches` (6 at most, no duplicates, newest first), recorded on Enter, on the search button and on clicks into results. Drawn each time the modal fires `dialog:open`.
+- **Arrow keys.** Left/Right move between the panes when the search box is empty.
+- **Popular searches.** Set in Theme settings > OPTICA search (`settings.optica_search_popular`, comma-separated). Empty hides the list.
+
 ### New theme settings (additive)
 
 Under "OPTICA cart" in `config/settings_schema.json`:
@@ -224,6 +232,12 @@ Under "OPTICA cart" in `config/settings_schema.json`:
 | `optica_free_shipping_threshold` | number (smallest currency unit) | `0` (off) | Free-ship bar. Match your real free shipping rate. |
 | `optica_atc_fly_animation` | checkbox | `true` | Fly-to-cart animation, when Horizon's own is off |
 
+Under "OPTICA search":
+
+| Setting id | Type | Default | Used by |
+|---|---|---|---|
+| `optica_search_popular` | text (comma-separated) | `Aviator, Titanium, Round, Blue light` | Popular list in the search sidebar |
+
 ### New body-scoped class families
 
 | Prefix | Where |
@@ -232,6 +246,7 @@ Under "OPTICA cart" in `config/settings_schema.json`:
 | `.optica-line-item-props`, `.optica-cart-addon*` | `snippets/cart-products.liquid` |
 | `.optica-cart-icon--pulse` | injected by `optica-cart-enhance.js` |
 | `.optica-atc-fly-clone` | injected by `optica-cart-enhance.js` |
+| `.optica-search-modal`, `.optica-search-panes*`, `.optica-search-sidebar*` | `snippets/search-modal.liquid` + CSS in `assets/atelier-luxury.css` |
 
 ### Horizon-core edits
 
@@ -239,7 +254,6 @@ One small one: `assets/component-cart-items.js` finds a cart row by its `data-li
 
 ### Deferred (not in this phase)
 
-- Predictive search overhaul (two-pane results, Ctrl+K, recent searches): still on `phase-1-cx-foundation`.
 - Lens-type / Rx-ready badge on predictive-search product cards (requires a merchant tag convention; revisit when collection schema is finalized).
 - Mega-menu, sticky mini-PDP header, virtual try-on, Rx OCR — see broader roadmap.
 

@@ -2330,5 +2330,21 @@
         "info": "Animates the product image toward the cart icon when an item is added. Only runs where Horizon's own Add to cart animation (Theme settings > Animations) is off, so the image never flies twice."
       }
     ]
+  },
+  {
+    "name": "OPTICA search",
+    "settings": [
+      {
+        "type": "paragraph",
+        "content": "Shortcuts shown beside the results in the search pop-up. Recent searches are kept in each shopper's own browser."
+      },
+      {
+        "type": "text",
+        "id": "optica_search_popular",
+        "label": "Popular searches",
+        "default": "Aviator, Titanium, Round, Blue light",
+        "info": "Separate searches with commas. Leave empty to hide the Popular list."
+      }
+    ]
   }
 ]
