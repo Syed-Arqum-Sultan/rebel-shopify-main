@@ -21,7 +21,9 @@ body.atelier-optica .product-card {
   position: relative;
   isolation: isolate;
   transition: transform var(--atelier-card-transition);
-  will-change: transform;
+  /* No permanent will-change: a GPU layer for every card (and every card image)
+     made long collection grids heavy to scroll on phones. Browsers still
+     promote the card while its hover transition runs. */
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -42,7 +44,6 @@ body.atelier-optica .product-card .card-gallery .product-media img,
 body.atelier-optica .product-card .card-gallery img {
   transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 300ms ease;
-  will-change: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {

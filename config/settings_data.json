@@ -50,6 +50,8 @@
     "currency_code_enabled_cart_items": false,
     "quick_add": true,
     "mobile_quick_add": true,
+    "pdp_watch_collection_handles": "watches, watch, timepieces, watch-collection",
+    "pdp_frame_collection_handles": "frames, eyewear, sunglasses, glasses, optical, spectacle-collections, sunglasses-collection",
     "empty_state_collection": "featured-products-4",
     "variant_swatch_width": 24,
     "variant_swatch_height": 24,

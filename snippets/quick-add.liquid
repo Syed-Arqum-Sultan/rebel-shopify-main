@@ -27,6 +27,21 @@
     assign quick_add_button = 'add'
   endif
 %}
+{%- comment -%}
+  OPTICA: eyewear always goes to the product page ("Choose"), so the shopper
+  picks a lens and adds a prescription there. Only watch products (see Theme
+  settings > Watch collection handles) keep the direct "Add".
+{%- endcomment -%}
+{%- capture optica_is_watch -%}{%- render 'atelier-pdp-hide-lens-frame', product: product -%}{%- endcapture -%}
+{%- liquid
+  assign optica_needs_lens_step = false
+  if optica_is_watch contains '1'
+    assign optica_needs_lens_step = false
+  else
+    assign optica_needs_lens_step = true
+    assign quick_add_button = 'choose'
+  endif
+-%}
 
 <quick-add-component
   class="quick-add color-{{ color_scheme }} "
@@ -35,6 +50,9 @@
   data-product-url="{{ product.url }}"
   data-quick-add-button="{{ quick_add_button }}"
   data-product-options-count="{{ product.options.size }}"
+  {% if optica_needs_lens_step %}
+    data-optica-lens-step="true"
+  {% endif %}
 >
   <product-form-component
     data-section-id="{{ section_id }}"

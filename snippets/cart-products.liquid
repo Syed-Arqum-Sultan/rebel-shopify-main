@@ -267,14 +267,16 @@
 
                       {%- liquid
                         # OPTICA: only customer-meaningful properties surface in
-                        # the drawer: the lens type and any uploaded file (such as
-                        # a prescription). Internal trackers (Linked frame variant,
+                        # the drawer: the lens type, the prescription status and
+                        # typed values, and any uploaded file (such as a
+                        # prescription). Internal trackers (Linked frame variant,
                         # Lens add-on variant id, Lens add-on price) and
-                        # underscore-prefixed keys stay hidden.
-                        assign optica_allowed_props = 'Lens type' | split: ','
+                        # underscore-prefixed keys stay hidden, and so does a
+                        # "Not required" status.
+                        assign optica_allowed_props = 'Lens type,Prescription status,OD SPH,OD CYL,OD AXIS,OD ADD,OS SPH,OS CYL,OS AXIS,OS ADD,PD' | split: ','
                         assign has_visible_properties = false
                         for property in item.properties
-                          if property.last == blank
+                          if property.last == blank or property.last == 'Not required'
                             continue
                           endif
                           assign property_first_char = property.first | slice: 0
@@ -290,7 +292,7 @@
                       {%- if has_visible_properties -%}
                         <dl class="cart-items__properties optica-line-item-props">
                           {%- for property in item.properties -%}
-                            {%- if property.last == blank -%}{%- continue -%}{%- endif -%}
+                            {%- if property.last == blank or property.last == 'Not required' -%}{%- continue -%}{%- endif -%}
                             {%- assign property_first_char = property.first | slice: 0 -%}
                             {%- if property_first_char == '_' -%}{%- continue -%}{%- endif -%}
                             {%- unless optica_allowed_props contains property.first or property.last contains '/uploads/' -%}{%- continue -%}{%- endunless -%}

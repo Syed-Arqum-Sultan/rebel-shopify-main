@@ -334,7 +334,17 @@
         return Math.max(0, count);
       };
 
+      // While a new colour or size is loading, the form still holds the old
+      // variant id. Wait for the variant update (same as Horizon's own add to
+      // cart does) so the frame added is the one the shopper picked.
+      let pendingVariantChange = null;
+      const waitForVariantChange = () => {
+        if (!pendingVariantChange) return Promise.resolve();
+        return Promise.race([pendingVariantChange.promise, new Promise((resolve) => setTimeout(resolve, 5000))]);
+      };
+
       const addBundleToCart = async () => {
+        await waitForVariantChange();
         const form = getForm();
         if (!form) throw new Error('Product form not ready. Please try again.');
         const lens = parseSelectedLens();
@@ -464,6 +474,18 @@
       document.addEventListener('input', onQuantityChange);
 
       const section = root.closest('.shopify-section, dialog, product-card');
+      section?.addEventListener('variant:selected', () => {
+        if (pendingVariantChange) return;
+        let resolve;
+        const promise = new Promise((r) => {
+          resolve = r;
+        });
+        pendingVariantChange = { promise, resolve };
+      });
+      section?.addEventListener('variant:update', () => {
+        pendingVariantChange?.resolve();
+        pendingVariantChange = null;
+      });
       section?.addEventListener('variant:update', (event) => {
         const variantPrice = Number(event.detail?.resource?.price || 0);
         if (variantPrice) {
